@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DOUBLE ELIMINATION // 格ゲートーナメント</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#06070d;
+    --panel:#0d1020;
+    --panel-2:#11152b;
+    --line:#1d2545;
+    --cyan:#27e8ff;
+    --cyan-dim:#0a4a57;
+    --magenta:#ff2e8b;
+    --magenta-dim:#5a0f33;
+    --gold:#ffd23f;
+    --green:#3dff9e;
+    --txt:#e8f0ff;
+    --txt-dim:#6b7aa8;
+    --win:#3dff9e;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);
+    font-family:'Chakra Petch',sans-serif;-webkit-font-smoothing:antialiased;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(255,46,139,.10), transparent 60%),
+      radial-gradient(1000px 500px at 0% 110%, rgba(39,232,255,.10), transparent 55%),
+      linear-gradient(180deg,#06070d,#04050a);
+    background-attachment:fixed;
+  }
+  /* scanline + grid overlay */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:1;
+    background-image:repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 2px, rgba(0,0,0,.18) 2px 3px);
+    mix-blend-mode:overlay;opacity:.5;
+  }
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(rgba(39,232,255,.04) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(39,232,255,.04) 1px,transparent 1px);
+    background-size:46px 46px;
+    mask-image:radial-gradient(circle at 50% 35%, black, transparent 80%);
+  }
+  .wrap{position:relative;z-index:2;}
+
+  /* ---------- HEADER ---------- */
+  header{
+    padding:26px 20px 18px;text-align:center;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(13,16,32,.7),transparent);
+    position:relative;overflow:hidden;
+  }
+  .title{
+    font-family:'Press Start 2P',monospace;font-size:clamp(15px,3.4vw,30px);
+    line-height:1.5;letter-spacing:1px;margin:0;
+    color:#fff;
+    text-shadow:
+      0 0 1px #fff,
+      -2px 0 var(--magenta), 2px 0 var(--cyan),
+      0 0 18px rgba(39,232,255,.45);
+  }
+  .subtitle{font-size:13px;letter-spacing:3px;color:var(--txt-dim);margin-top:12px;text-transform:uppercase;}
+  .subtitle b{color:var(--gold);}
+
+  main{max-width:1500px;margin:0 auto;padding:24px 16px 80px;}
+
+  /* ---------- SETUP ---------- */
+  .setup{
+    max-width:560px;margin:32px auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:6px;padding:26px 22px 30px;
+    box-shadow:0 0 0 1px rgba(39,232,255,.08), 0 30px 70px rgba(0,0,0,.6);
+  }
+  .setup h2{
+    font-family:'Press Start 2P',monospace;font-size:12px;color:var(--cyan);
+    margin:0 0 4px;letter-spacing:1px;text-shadow:0 0 12px rgba(39,232,255,.5);
+  }
+  .hint{color:var(--txt-dim);font-size:13px;margin:0 0 18px;}
+  .count-row{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap;}
+  .count-row label{font-size:12px;letter-spacing:2px;color:var(--txt-dim);text-transform:uppercase;}
+  .count-input{
+    width:84px;background:#05060c;border:1px solid var(--line);color:var(--gold);
+    font-family:'Press Start 2P',monospace;font-size:14px;text-align:center;
+    padding:9px 6px;border-radius:4px;
+  }
+  .count-input:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(39,232,255,.15);}
+  .players{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding-right:6px;margin-bottom:18px;}
+  .players::-webkit-scrollbar{width:8px;}
+  .players::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px;}
+  .prow{display:flex;align-items:center;gap:10px;}
+  .seedno{
+    flex:0 0 38px;text-align:center;font-family:'Press Start 2P',monospace;font-size:10px;
+    color:var(--magenta);padding-top:3px;
+  }
+  .pname{
+    flex:1;background:#05060c;border:1px solid var(--line);color:var(--txt);
+    font-family:'Chakra Petch';font-size:15px;font-weight:600;padding:10px 12px;border-radius:4px;
+  }
+  .pname:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(39,232,255,.12);}
+  .del{
+    flex:0 0 36px;height:36px;border:1px solid var(--magenta-dim);background:transparent;
+    color:var(--magenta);border-radius:4px;cursor:pointer;font-size:18px;line-height:1;transition:.15s;
+  }
+  .del:hover{background:var(--magenta-dim);}
+  .setup-actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+  .btn{
+    font-family:'Press Start 2P',monospace;font-size:11px;letter-spacing:1px;cursor:pointer;
+    padding:13px 16px;border-radius:4px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--txt);transition:.16s;
+  }
+  .btn:hover{transform:translateY(-1px);}
+  .btn.ghost{background:transparent;color:var(--cyan);border-color:var(--cyan-dim);}
+  .btn.ghost:hover{background:rgba(39,232,255,.08);box-shadow:0 0 16px rgba(39,232,255,.25);}
+  .btn.primary{
+    background:linear-gradient(90deg,var(--magenta),#ff5fa6);color:#1a0010;border:none;flex:1;
+    box-shadow:0 0 22px rgba(255,46,139,.45);
+  }
+  .btn.primary:hover{box-shadow:0 0 34px rgba(255,46,139,.7);}
+  .btn:disabled{opacity:.35;cursor:not-allowed;transform:none;}
+
+  /* ---------- TOURNAMENT TOOLBAR ---------- */
+  .toolbar{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;
+    margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--line);
+  }
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;letter-spacing:1px;color:var(--txt-dim);}
+  .legend span{display:inline-flex;align-items:center;gap:7px;}
+  .dot{width:11px;height:11px;border-radius:2px;display:inline-block;}
+  .dot.w{background:var(--cyan);box-shadow:0 0 8px var(--cyan);}
+  .dot.l{background:var(--magenta);box-shadow:0 0 8px var(--magenta);}
+  .dot.g{background:var(--gold);box-shadow:0 0 8px var(--gold);}
+
+  /* ---------- BRACKET SECTIONS ---------- */
+  .section{margin:30px 0 10px;}
+  .sec-head{
+    display:flex;align-items:center;gap:12px;margin-bottom:14px;
+  }
+  .sec-tag{
+    font-family:'Press Start 2P',monospace;font-size:12px;letter-spacing:1px;padding:7px 12px;border-radius:3px;
+  }
+  .sec-tag.w{color:var(--cyan);border:1px solid var(--cyan-dim);text-shadow:0 0 10px rgba(39,232,255,.6);}
+  .sec-tag.l{color:var(--magenta);border:1px solid var(--magenta-dim);text-shadow:0 0 10px rgba(255,46,139,.6);}
+  .sec-tag.g{color:var(--gold);border:1px solid #6b5410;text-shadow:0 0 10px rgba(255,210,63,.6);}
+  .sec-line{flex:1;height:1px;background:linear-gradient(90deg,currentColor,transparent);opacity:.4;}
+  .sec-head.w{color:var(--cyan);} .sec-head.l{color:var(--magenta);} .sec-head.g{color:var(--gold);}
+
+  .bracket{display:flex;gap:34px;overflow-x:auto;padding:6px 4px 22px;}
+  .bracket::-webkit-scrollbar{height:10px;}
+  .bracket::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px;}
+  .bracket::-webkit-scrollbar-track{background:#080a14;}
+
+  .round{display:flex;flex-direction:column;justify-content:space-around;min-width:208px;gap:14px;}
+  .round-title{
+    font-family:'Press Start 2P',monospace;font-size:9px;letter-spacing:1px;color:var(--txt-dim);
+    text-align:center;margin-bottom:4px;white-space:nowrap;
+  }
+  .round-stack{display:flex;flex-direction:column;justify-content:space-around;flex:1;gap:14px;}
+
+  .match{
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid var(--line);border-radius:5px;overflow:hidden;position:relative;
+    box-shadow:0 6px 18px rgba(0,0,0,.45);
+  }
+  .match::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line);}
+  .bracket.w .match::before{background:linear-gradient(var(--cyan),var(--cyan-dim));}
+  .bracket.l .match::before{background:linear-gradient(var(--magenta),var(--magenta-dim));}
+  .bracket.g .match::before{background:linear-gradient(var(--gold),#6b5410);}
+  .match.decided{border-color:rgba(61,255,158,.3);}
+  .mlabel{font-size:9px;letter-spacing:1px;color:var(--txt-dim);padding:4px 10px 2px 12px;text-transform:uppercase;}
+
+  .slot{
+    display:flex;align-items:center;gap:8px;padding:9px 10px 9px 12px;cursor:pointer;
+    border-top:1px solid rgba(255,255,255,.04);transition:.13s;position:relative;
+  }
+  .slot:first-of-type{border-top:none;}
+  .slot .nm{flex:1;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .slot .sd{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--txt-dim);flex:0 0 auto;}
+  .slot.clickable:hover{background:rgba(39,232,255,.08);}
+  .bracket.l .slot.clickable:hover{background:rgba(255,46,139,.08);}
+  .slot.win{background:rgba(61,255,158,.10);}
+  .slot.win .nm{color:var(--win);text-shadow:0 0 10px rgba(61,255,158,.4);}
+  .slot.win::after{content:"◀ WIN";position:absolute;right:9px;font-family:'Press Start 2P';font-size:7px;color:var(--win);letter-spacing:0;}
+  .slot.lose .nm{color:var(--txt-dim);text-decoration:line-through;text-decoration-color:rgba(255,46,139,.5);}
+  .slot.tbd .nm{color:#39406a;font-style:italic;font-weight:500;}
+  .slot.bye .nm{color:#39406a;}
+  .slot.auto{opacity:.85;}
+  .slot.win.clickable:hover::after{content:"✕ CLEAR";color:var(--magenta);}
+
+  /* ---------- CHAMPION ---------- */
+  .champ-wrap{margin:26px 0 6px;}
+  .champ{
+    text-align:center;padding:26px 18px;border-radius:6px;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,rgba(255,210,63,.14),rgba(255,46,139,.10));
+    border:1px solid var(--gold);
+    box-shadow:0 0 40px rgba(255,210,63,.25), inset 0 0 40px rgba(255,210,63,.06);
+  }
+  .champ .cap{font-family:'Press Start 2P';font-size:11px;letter-spacing:2px;color:var(--gold);}
+  .champ .who{font-family:'Press Start 2P';font-size:clamp(20px,5vw,40px);margin-top:14px;color:#fff;
+    text-shadow:0 0 1px #fff,-2px 0 var(--magenta),2px 0 var(--cyan),0 0 26px rgba(255,210,63,.6);}
+  .champ .who small{display:block;font-family:'Chakra Petch';font-size:14px;letter-spacing:3px;color:var(--gold);margin-top:14px;}
+
+  .empty-note{color:var(--txt-dim);font-size:13px;padding:8px 2px;}
+  .footer-note{color:#3a4268;font-size:11px;letter-spacing:1px;margin-top:30px;text-align:center;}
+
+  @keyframes pulse{0%,100%{opacity:.6;}50%{opacity:1;}}
+  .blink{animation:pulse 1.3s infinite;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="title">DOUBLE ELIMINATION</h1>
+    <div class="subtitle">格ゲー用 <b>2敗失格</b> トーナメント &nbsp;//&nbsp; FIGHT!</div>
+  </header>
+  <main id="app"></main>
+</div>
+
+<script>
+/* =================================================================
+   PURE LOGIC
+================================================================= */
+function seedOrder(n){
+  let rounds=[[1,2]];
+  while(rounds[rounds.length-1].length<n){
+    const prev=rounds[rounds.length-1], len=prev.length*2, next=[];
+    for(const s of prev){next.push(s);next.push(len+1-s);}
+    rounds.push(next);
+  }
+  return rounds[rounds.length-1];
+}
+function buildBracket(numPlayers){
+  let M=2; while(M<numPlayers) M*=2;
+  const k=Math.round(Math.log2(M));
+  const matches={}, order=[];
+  const add=m=>{matches[m.id]=m;order.push(m.id);return m;};
+  const seeds=seedOrder(M);
+  const wb=[]; let r1=[];
+  for(let i=0;i<M/2;i++){
+    const id=`W1_${i+1}`;
+    add({id,bracket:'W',round:1,idx:i,slotA:{type:'seed',seed:seeds[2*i]},slotB:{type:'seed',seed:seeds[2*i+1]}});
+    r1.push(id);
+  }
+  wb.push(r1);
+  for(let r=2;r<=k;r++){
+    const prev=wb[r-2], cur=[];
+    for(let i=0;i<prev.length/2;i++){
+      const id=`W${r}_${i+1}`;
+      add({id,bracket:'W',round:r,idx:i,slotA:{type:'winner',match:prev[2*i]},slotB:{type:'winner',match:prev[2*i+1]}});
+      cur.push(id);
+    }
+    wb.push(cur);
+  }
+  const wbFinal=wb[k-1][0];
+  const lb=[]; let prevWinners=null;
+  for(let r=1;r<=2*(k-1);r++){
+    const cur=[];
+    if(r===1){
+      const losers=wb[0];
+      for(let i=0;i<losers.length/2;i++){
+        const id=`L${r}_${i+1}`;
+        add({id,bracket:'L',round:r,idx:i,slotA:{type:'loser',match:losers[2*i]},slotB:{type:'loser',match:losers[2*i+1]}});
+        cur.push(id);
+      }
+    }else if(r%2===0){
+      const wbRound=r/2+1, feed=wb[wbRound-1].slice().reverse();
+      for(let i=0;i<prevWinners.length;i++){
+        const id=`L${r}_${i+1}`;
+        add({id,bracket:'L',round:r,idx:i,slotA:{type:'winner',match:prevWinners[i]},slotB:{type:'loser',match:feed[i]}});
+        cur.push(id);
+      }
+    }else{
+      for(let i=0;i<prevWinners.length/2;i++){
+        const id=`L${r}_${i+1}`;
+        add({id,bracket:'L',round:r,idx:i,slotA:{type:'winner',match:prevWinners[2*i]},slotB:{type:'winner',match:prevWinners[2*i+1]}});
+        cur.push(id);
+      }
+    }
+    lb.push(cur); prevWinners=cur;
+  }
+  const lbFinal=prevWinners?prevWinners[0]:null;
+  const lbFinalSlot=lbFinal?{type:'winner',match:lbFinal}:{type:'loser',match:wbFinal};
+  add({id:'GF1',bracket:'G',round:1,idx:0,slotA:{type:'winner',match:wbFinal},slotB:lbFinalSlot});
+  add({id:'GF2',bracket:'G',round:2,idx:0,reset:true,slotA:{type:'winner',match:wbFinal},slotB:{type:'winner',match:'GF1'}});
+  const childMap={};
+  for(const id of order){
+    for(const s of [matches[id].slotA,matches[id].slotB]){
+      if(s.type==='winner'||s.type==='loser') (childMap[s.match]=childMap[s.match]||[]).push(id);
+    }
+  }
+  return {matches,order,wb,lb,wbFinal,lbFinal,M,k,seeds,childMap};
+}
+const BYE={kind:'bye'};
+function resolveAll(T,players,decisions){
+  const partOfSeed=seed=> seed<=players.length?{kind:'player',name:players[seed-1],seed}:BYE;
+  for(const id of T.order){const m=T.matches[id];m.pA=null;m.pB=null;m.result=null;m.winnerP=null;m.loserP=null;m.auto=false;}
+  const getP=s=>{
+    if(s.type==='seed') return partOfSeed(s.seed);
+    const m2=T.matches[s.match]; if(m2.result==null) return undefined;
+    return s.type==='winner'?m2.winnerP:m2.loserP;
+  };
+  const det=s=> s.type==='seed'?true:T.matches[s.match].result!=null;
+  let guard=0,changed=true;
+  while(changed&&guard++<T.order.length*4){
+    changed=false;
+    for(const id of T.order){
+      const m=T.matches[id];
+      if(m.result!=null) continue;
+      if(!det(m.slotA)||!det(m.slotB)) continue;
+      const pa=getP(m.slotA), pb=getP(m.slotB); m.pA=pa;m.pB=pb;
+      const aBye=pa&&pa.kind==='bye', bBye=pb&&pb.kind==='bye';
+      if(aBye&&bBye){m.result='bye';m.winnerP=BYE;m.loserP=BYE;changed=true;}
+      else if(aBye){m.result='B';m.winnerP=pb;m.loserP=pa;m.auto=true;changed=true;}
+      else if(bBye){m.result='A';m.winnerP=pa;m.loserP=pb;m.auto=true;changed=true;}
+      else{
+        const d=decisions[id];
+        if(d==='A'){m.result='A';m.winnerP=pa;m.loserP=pb;changed=true;}
+        else if(d==='B'){m.result='B';m.winnerP=pb;m.loserP=pa;changed=true;}
+      }
+    }
+  }
+  for(const id of T.order){
+    const m=T.matches[id];
+    if(m.pA==null&&det(m.slotA)) m.pA=getP(m.slotA);
+    if(m.pB==null&&det(m.slotB)) m.pB=getP(m.slotB);
+  }
+}
+
+/* =================================================================
+   APP STATE
+================================================================= */
+let state={screen:'setup', names:['Player 1','Player 2','Player 3','Player 4']};
+let T=null, decisions={};
+
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- SETUP SCREEN ---------- */
+function renderSetup(){
+  const rows=state.names.map((n,i)=>`
+    <div class="prow">
+      <div class="seedno">#${i+1}</div>
+      <input class="pname" data-i="${i}" value="${esc(n)}" maxlength="22" placeholder="ファイター名">
+      <button class="del" data-del="${i}" title="削除">×</button>
+    </div>`).join('');
+  app.innerHTML=`
+    <div class="setup">
+      <h2>ENTRY</h2>
+      <p class="hint">参加者を入力してください。人数は任意（2人以上）。2の累乗でない場合は上位シードに自動でBye（不戦勝）が入ります。</p>
+      <div class="count-row">
+        <label>PLAYERS</label>
+        <input class="count-input" id="cnt" type="number" min="2" max="64" value="${state.names.length}">
+        <button class="btn ghost" id="applyCount">人数を反映</button>
+        <button class="btn ghost" id="addOne">＋ 1人追加</button>
+      </div>
+      <div class="players" id="players">${rows}</div>
+      <div class="setup-actions">
+        <button class="btn ghost" id="shuffle">🎲 シャッフル</button>
+        <button class="btn primary" id="start">▶ トーナメント開始</button>
+      </div>
+    </div>`;
+
+  app.querySelectorAll('.pname').forEach(inp=>{
+    inp.addEventListener('input',e=>{ state.names[+e.target.dataset.i]=e.target.value; });
+  });
+  app.querySelectorAll('.del').forEach(b=>{
+    b.addEventListener('click',()=>{
+      if(state.names.length<=2) return;
+      state.names.splice(+b.dataset.del,1); renderSetup();
+    });
+  });
+  document.getElementById('addOne').onclick=()=>{
+    if(state.names.length>=64) return;
+    state.names.push('Player '+(state.names.length+1)); renderSetup();
+  };
+  document.getElementById('applyCount').onclick=()=>{
+    let c=Math.max(2,Math.min(64,parseInt(document.getElementById('cnt').value)||2));
+    const cur=state.names.slice();
+    state.names=Array.from({length:c},(_,i)=>cur[i]||('Player '+(i+1)));
+    renderSetup();
+  };
+  document.getElementById('shuffle').onclick=()=>{
+    for(let i=state.names.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[state.names[i],state.names[j]]=[state.names[j],state.names[i]];}
+    renderSetup();
+  };
+  document.getElementById('start').onclick=()=>{
+    const clean=state.names.map((n,i)=>(n&&n.trim())?n.trim():('Player '+(i+1)));
+    state.names=clean;
+    T=buildBracket(clean.length); decisions={};
+    state.screen='tournament'; render();
+  };
+}
+
+/* ---------- TOURNAMENT SCREEN ---------- */
+function clearDescendants(id){
+  for(const c of (T.childMap[id]||[])){ delete decisions[c]; clearDescendants(c); }
+}
+function pick(id,side){
+  const m=T.matches[id];
+  if(!(m.pA&&m.pA.kind==='player'&&m.pB&&m.pB.kind==='player')) return;
+  if(decisions[id]===side){ delete decisions[id]; clearDescendants(id); }
+  else { decisions[id]=side; clearDescendants(id); }
+  render();
+}
+
+function pName(p){ if(!p) return {nm:'TBD',cls:'tbd'}; if(p.kind==='bye') return {nm:'BYE',cls:'bye'}; return {nm:p.name,cls:''}; }
+
+function slotHTML(m,side){
+  const p=side==='A'?m.pA:m.pB;
+  const info=pName(p);
+  let cls='slot '+info.cls;
+  const real=p&&p.kind==='player';
+  if(real&&!m.auto) cls+=' clickable';
+  if(m.result===side) cls+=' win';
+  else if(m.result&&m.result!=='bye'&&p&&p.kind==='player') cls+=' lose';
+  if(m.auto&&m.result===side) cls+=' auto';
+  const seed=p&&p.kind==='player'?`<span class="sd">${p.seed}</span>`:'';
+  return `<div class="${cls}" data-id="${m.id}" data-side="${side}"><span class="nm">${esc(info.nm)}</span>${seed}</div>`;
+}
+function matchHTML(m,label){
+  const dec=m.result&&m.result!=='bye';
+  return `<div class="match ${dec?'decided':''}">
+    ${label?`<div class="mlabel">${label}</div>`:''}
+    ${slotHTML(m,'A')}${slotHTML(m,'B')}</div>`;
+}
+
+function wbRoundName(r,total){
+  if(r===total) return 'WB FINAL';
+  if(r===total-1) return 'WB SEMI';
+  return 'WB R'+r;
+}
+function lbRoundName(r,total){
+  if(r===total) return 'LB FINAL';
+  return 'LB R'+r;
+}
+
+function getChampion(){
+  const gf1=T.matches.GF1;
+  if(gf1.result==null) return {champ:null,reset:false};
+  if(gf1.result==='A') return {champ:gf1.winnerP,reset:false};
+  // LB champ won GF1 -> bracket reset
+  const gf2=T.matches.GF2;
+  return {champ:gf2.result?gf2.winnerP:null,reset:true};
+}
+
+function render(){
+  if(state.screen==='setup'){renderSetup();return;}
+  const total=T.order.filter(id=>id!=='GF2').length;
+  const played=T.order.filter(id=>{const m=T.matches[id];return m.result&&m.result!=='bye'&&!m.auto;}).length;
+  const {champ,reset}=getChampion();
+
+  // WB columns
+  let wbCols=T.wb.map((round,ri)=>{
+    const r=ri+1;
+    const stack=round.map(id=>matchHTML(T.matches[id],'')).join('');
+    return `<div class="round"><div class="round-title">${wbRoundName(r,T.wb.length)}</div><div class="round-stack">${stack}</div></div>`;
+  }).join('');
+
+  // LB columns
+  let lbCols='';
+  if(T.lb.length){
+    lbCols=T.lb.map((round,ri)=>{
+      const r=ri+1;
+      const stack=round.map(id=>matchHTML(T.matches[id],'')).join('');
+      return `<div class="round"><div class="round-title">${lbRoundName(r,T.lb.length)}</div><div class="round-stack">${stack}</div></div>`;
+    }).join('');
+  }
+
+  // GF
+  let gfCols=`<div class="round"><div class="round-title">GRAND FINAL</div><div class="round-stack">${matchHTML(T.matches.GF1,'')}</div></div>`;
+  if(reset){
+    gfCols+=`<div class="round"><div class="round-title blink">BRACKET RESET</div><div class="round-stack">${matchHTML(T.matches.GF2,'')}</div></div>`;
+  }
+
+  const champBlock=champ&&champ.kind==='player'?`
+    <div class="champ-wrap"><div class="champ">
+      <div class="cap">★ CHAMPION ★</div>
+      <div class="who">${esc(champ.name)}<small>PERFECT VICTORY</small></div>
+    </div></div>`:'';
+
+  app.innerHTML=`
+    <div class="toolbar">
+      <div class="legend">
+        <span><i class="dot w"></i>WINNERS（1敗で陥落）</span>
+        <span><i class="dot l"></i>LOSERS（2敗で失格）</span>
+        <span><i class="dot g"></i>GRAND FINAL</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <span style="font-size:12px;letter-spacing:1px;color:var(--txt-dim);">
+          ${state.names.length}名 / 枠${T.M} ・ 試合 ${played}/${total}</span>
+        <button class="btn ghost" id="back">← 設定に戻る</button>
+        <button class="btn ghost" id="reset">↺ 結果クリア</button>
+      </div>
+    </div>
+
+    ${champBlock}
+
+    <div class="section">
+      <div class="sec-head w"><span class="sec-tag w">WINNERS BRACKET</span><span class="sec-line"></span></div>
+      <div class="bracket w">${wbCols}</div>
+    </div>
+
+    ${T.lb.length?`<div class="section">
+      <div class="sec-head l"><span class="sec-tag l">LOSERS BRACKET</span><span class="sec-line"></span></div>
+      <div class="bracket l">${lbCols}</div>
+    </div>`:''}
+
+    <div class="section">
+      <div class="sec-head g"><span class="sec-tag g">GRAND FINAL</span><span class="sec-line"></span></div>
+      <div class="bracket g">${gfCols}</div>
+    </div>
+
+    <div class="footer-note">勝った選手名をタップで勝敗を確定 ／ 勝者をもう一度タップで取り消し（以降の試合も自動リセット）</div>
+  `;
+
+  app.querySelectorAll('.slot.clickable').forEach(el=>{
+    el.addEventListener('click',()=>pick(el.dataset.id,el.dataset.side));
+  });
+  document.getElementById('back').onclick=()=>{ state.screen='setup'; render(); };
+  document.getElementById('reset').onclick=()=>{
+    if(confirm('全ての勝敗結果をクリアしますか？')){ decisions={}; render(); }
+  };
+}
+
+/* boot */
+function boot(){
+  if(state.screen==='tournament'&&T) resolveAll(T,state.names,decisions);
+  render();
+}
+// resolve wrapper inside render path
+const _render=render;
+render=function(){ if(T) resolveAll(T,state.names,decisions); _render(); };
+
+renderSetup();
+</script>
+</body>
+</html>
